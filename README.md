@@ -36,7 +36,7 @@ Nothing else is needed. There is no source tree to build.
 - A **licence**. Sparta runs only with one: without it no tunnel is
   served and none can be created. Registering brings a 30-day trial
   licence with the registry credential — a file ending in `.sparlic`.
-- Inbound network access to the host on ports **443** and **8443**
+- Inbound network access to the host on ports **443** and **19443**
   (see *Firewall* below)
 
 The installer checks Docker, Compose v2 and openssl, and stops with a
@@ -73,7 +73,7 @@ It prints the console URL when it finishes.
 
 ### Then complete the setup wizard
 
-Open the URL it printed — `https://<your-server>:8443`.
+Open the URL it printed — `https://<your-server>:19443`.
 
 Your browser will warn about the certificate. That is expected: the TLS
 front end serves a temporary self-signed certificate until the wizard
@@ -169,7 +169,7 @@ reinstall.
 | Port | Open to | Why |
 |---|---|---|
 | **443** | The addresses your agents connect out from. `0.0.0.0/0` only if those addresses are unknown or change. | The one path agents use to reach the relay. |
-| **8443** | **Your admin IP only, or not at all (SSH tunnel, below) — never `0.0.0.0/0`.** | The admin console. |
+| **19443** | **Your admin IP only, or not at all (SSH tunnel, below) — never `0.0.0.0/0`.** | The admin console. |
 | Your tunnel range | Whatever connects to your databases through Sparta. | Chosen in the wizard; defaults to 15000–15200. |
 
 Agents dial *out* to the relay, so 443 only needs to accept connections
@@ -179,21 +179,21 @@ to the world only when you cannot enumerate them.
 
 **Port 443 serves exactly one path.** The relay's WebSocket endpoint,
 and nothing else. Requests to any other path are refused, and the admin
-console is **not** reachable on 443 — it exists only on 8443, as a
+console is **not** reachable on 443 — it exists only on 19443, as a
 separate listener. Every agent connection is authenticated before it is
 accepted.
 
 Port **80 is not published.** There is no HTTP-to-HTTPS redirect;
 `http://your-server` will simply refuse the connection. Use `https://`.
 
-If you would rather not expose 8443 at all — the most secure choice —
+If you would rather not expose 19443 at all — the most secure choice —
 reach the console over an SSH tunnel instead:
 
 ```bash
-ssh -L 8443:localhost:8443 user@your-server -N
+ssh -L 19443:localhost:19443 user@your-server -N
 ```
 
-then browse to `https://localhost:8443`.
+then browse to `https://localhost:19443`.
 
 **The console sets its own security headers.** Every response carries a
 Content-Security-Policy that lets its pages load and connect only to the
@@ -935,7 +935,7 @@ The services find each other by container name. Do not change
 `container_name` in `docker-compose.yml`.
 
 **`docker ps` shows `sparta-nginx` as `(unhealthy)`.**
-nginx is running but not listening where it should: on 8443 (the
+nginx is running but not listening where it should: on 19443 (the
 console) always, and on 443 (the agents) once setup is complete.
 `docker inspect --format '{{json .State.Health.Log}}' sparta-nginx`
 names the port that is missing, and `docker logs sparta-nginx` usually
@@ -956,7 +956,7 @@ back-and-forth:
 
 1. the redacted relay config, from the command at the top of this
    section
-2. `curl -sk https://localhost:8443/api/meta`, run on the Sparta host
+2. `curl -sk https://localhost:19443/api/meta`, run on the Sparta host
 3. `docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'`, run
    on the Sparta host
 4. on the agent's host: `sudo /usr/local/sbin/sparta-agent --list`, and

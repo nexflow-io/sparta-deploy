@@ -4,22 +4,22 @@
 #   443  → nginx (public) — agents only
 #            /ws  → relay:8443 (WebSocket)
 #            /    → 404 (console is NOT served here)
-#   8443 → nginx → console:8081 (UI + API) — admin access
+#   19443 → nginx → console:8081 (UI + API) — admin access
 #            Never open to the internet: your admin IP only, or an SSH tunnel.
 #
 #   The console has no published port of its own; it is only
-#   reachable through nginx on 8443.
+#   reachable through nginx on 19443.
 #
 # Quick start:
 #   1. ./setup.sh   (writes .env incl. DB_ENCRYPTION_KEY, pulls
 #                    images, brings up console + nginx)
-#   2. Open https://your-server:8443 — the setup wizard. nginx serves
+#   2. Open https://your-server:19443 — the setup wizard. nginx serves
 #      a temporary self-signed cert until the wizard installs the real
 #      one, so expect a browser warning on this first visit.
 #   3. Complete the wizard.
 #   4. Activate a licence under Settings. Sparta runs only with one.
 #   5. docker compose --profile relay up -d
-#   6. Console stays at https://your-server:8443
+#   6. Console stays at https://your-server:19443
 #
 # ── Version pinning ──────────────────────────────────────────
 # All three images are pinned to ONE version tag via SPARTA_VERSION.
@@ -72,7 +72,7 @@ services:
         hard: 10240
     ports:
       - "443:443"
-      - "8443:8443"
+      - "19443:19443"
     volumes:
       - sparta_nginx:/etc/sparta/nginx   # generated site config
       - sparta_certs:/etc/sparta/certs   # TLS certificates
@@ -138,7 +138,7 @@ services:
   # ── Console ───────────────────────────────────────────────
   # Configuration UI (wizard, admin UI, API).
   # No published port of its own — reachable ONLY through nginx on
-  # 8443. Port 8081 is the container-internal listener and must not
+  # 19443. Port 8081 is the container-internal listener and must not
   # be published: doing so bypasses TLS termination entirely.
   console:
     image: spartahq/sparta:console-${SPARTA_VERSION:-REPLACE_ME}

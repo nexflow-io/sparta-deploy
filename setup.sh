@@ -227,6 +227,51 @@ if grep -q '^SPARTA_VERSION=REPLACE_ME$' .env; then
     exit 1
 fi
 
+# ── Check the tunnel port range ──────────────────────────
+# K4 of the console-port change (ruled 2026-12-06 01:10, as changed 02:58
+# CST). The relay publishes every port from PORT_RANGE_START to
+# PORT_RANGE_END. A tunnel can use only ports 1024-65535, and nginx
+# publishes the console's own port, 19443: a range outside the one, or
+# covering the other, cannot work. Said here, before anything is pulled or
+# started. Both repos' setup.sh carry these lines as they are, and they
+# say what the wizard says (sparta_console/ports.py, in the sparta
+# repo): sparta's L69 and sparta-deploy's L42 hold them to it.
+# Read as docker compose reads it: the shell's own value first, then the
+# last line in .env, then docker-compose.yml's default.
+# >>> range check - sparta's tests/test_console_port.py runs the lines from here
+# to the closing mark as they stand, under bash.
+CONSOLE_PORT=19443
+TUNNEL_PORT_MIN=1024
+TUNNEL_PORT_MAX=65535
+range_start=${PORT_RANGE_START:-$(sed -n 's/^PORT_RANGE_START=//p' .env | sed -n '$p')}
+range_end=${PORT_RANGE_END:-$(sed -n 's/^PORT_RANGE_END=//p' .env | sed -n '$p')}
+range_start=${range_start:-15000}
+range_end=${range_end:-15200}
+range_problem=""
+case "$range_start$range_end" in
+    *[!0-9]*)
+        range_problem="The tunnel port range ${range_start}–${range_end} is not two port numbers." ;;
+esac
+if [ -z "$range_problem" ] && [ "$range_start" -gt "$range_end" ]; then
+    range_problem="The tunnel port range ${range_start}–${range_end} ends before it starts: the first port must be no higher than the last."
+fi
+if [ -z "$range_problem" ] && { [ "$range_start" -lt "$TUNNEL_PORT_MIN" ] || [ "$range_end" -gt "$TUNNEL_PORT_MAX" ]; }; then
+    range_problem="The tunnel port range ${range_start}–${range_end} goes outside ${TUNNEL_PORT_MIN}–${TUNNEL_PORT_MAX}, the ports a tunnel can use."
+fi
+if [ -z "$range_problem" ] && [ "$range_start" -le "$CONSOLE_PORT" ] && [ "$CONSOLE_PORT" -le "$range_end" ]; then
+    range_problem="The tunnel port range ${range_start}–${range_end} includes port ${CONSOLE_PORT}, the console's own port. Choose a range that leaves it out."
+fi
+if [ -n "$range_problem" ]; then
+    echo ""
+    echo "ERROR: ${range_problem}"
+    echo ""
+    echo "  Change PORT_RANGE_START and PORT_RANGE_END in .env, then"
+    echo "  re-run this script. This run has pulled and started nothing."
+    echo ""
+    exit 1
+fi
+# <<< range check
+
 # ── Pull images ───────────────────────────────────────────
 # Deliberately NOT silenced. These images are the only way to run
 # Sparta -- there is no source tree to build from -- so a failed pull
@@ -345,7 +390,7 @@ fi
 print_wizard_steps() {
     echo "  Open your browser and complete the setup wizard:"
     echo ""
-    echo "  → https://<your-server-address>:8443"
+    echo "  → https://<your-server-address>:${CONSOLE_PORT}"
     echo ""
     echo "  Use whatever address you already reach this host on."
     echo "  The console listens on all interfaces, so any address"
@@ -401,7 +446,7 @@ print_relay_line() {
 }
 
 print_console_address() {
-    echo "  → https://<your-server-address>:8443"
+    echo "  → https://<your-server-address>:${CONSOLE_PORT}"
     echo ""
     echo "  Use whatever address you already reach this host on."
     echo "  The console listens on all interfaces, so any address"
@@ -554,7 +599,7 @@ echo "     write the wizard's answers; you keep ownership."
 echo "     From the console's first start after the wizard"
 echo "     it is 600 again. Keep your backup copy at 600."
 echo ""
-echo "  NOTE: Port 8443 is the admin console — never open it"
+echo "  NOTE: Port ${CONSOLE_PORT} is the admin console — never open it"
 echo "  to 0.0.0.0/0. Open it to your own IP only, or not at"
 echo "  all and reach the console over an SSH tunnel (see"
 echo "  README.md, Firewall)."

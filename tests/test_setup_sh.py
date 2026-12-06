@@ -47,6 +47,13 @@ Cases:
      --short falls back to the full line
   N1-N5 the refusals unchanged: no docker, no Compose, no openssl, a
      half-written .env, an unset version
+  P1-P8 the console's port, 19443 (K4/K5 of the console-port change,
+     ruled 2026-12-06 01:10, K4 as changed 02:58 CST): a tunnel port range
+     in .env that covers 19443, goes outside 1024-65535 (443 and 80 are
+     below it), or ends before it starts, is refused, exit 1, before any
+     pull, .env as it was; a range up to 19442 or from 19444 passes; the
+     console's address and the closing note say 19443, and nothing says
+     8443
   S1 one REPLACE_ME after the version substitution; S2 bash -n
   X  in every case: no call the fake does not know; setup.sh never
      starts, stops or restarts the relay
@@ -371,6 +378,38 @@ def main():
     check("N5 an unset version: refused, exit 1, before any pull",
           r["rc"] == 1 and has(r, "SPARTA_VERSION is not set to a real release tag")
           and not any("pull" in c for c in r["calls"]), r["out"][-300:])
+
+    print("\nP -- the console's port, and the tunnel port range around it")
+
+    def ranged(start, end):
+        return env_text(V).replace("PORT_RANGE_START=15000\nPORT_RANGE_END=15200\n",
+                                   f"PORT_RANGE_START={start}\nPORT_RANGE_END={end}\n")
+    after = "Change PORT_RANGE_START and PORT_RANGE_END in .env"
+    for name, (a, b), said in (
+            ("P1", (19000, 20000), "ERROR: The tunnel port range 19000–20000 includes port 19443, "
+                                   "the console's own port. Choose a range that leaves it out."),
+            ("P2", (400, 500), "ERROR: The tunnel port range 400–500 goes outside 1024–65535, "
+                               "the ports a tunnel can use."),
+            ("P7", (1023, 2000), "ERROR: The tunnel port range 1023–2000 goes outside 1024–65535, "
+                                 "the ports a tunnel can use."),
+            ("P8", (65000, 65536), "ERROR: The tunnel port range 65000–65536 goes outside 1024–65535, "
+                                   "the ports a tunnel can use."),
+            ("P3", (15200, 15000), "ERROR: The tunnel port range 15200–15000 ends before it starts: "
+                                   "the first port must be no higher than the last.")):
+        env = ranged(a, b)
+        r = run(name, {"setup": "complete", "relay": RELAY_CUR, "tag_ids": TAGS_CUR}, env=env, mode=0o600)
+        check(f"{name} the range {a}–{b}: refused, exit 1, before any pull, .env as it was",
+              r["rc"] == 1 and has(r, said, after) and r["env"] == env
+              and not any("pull" in c for c in r["calls"]), r["out"][-400:])
+    for name, (a, b) in (("P4", (19000, 19442)), ("P5", (19444, 19600))):
+        r = run(name, {"setup": "complete", "relay": RELAY_CUR, "tag_ids": TAGS_CUR}, env=ranged(a, b), mode=0o600)
+        check(f"{name} the range {a}–{b}, next to 19443: passes", r["rc"] == 0 and hasnt(r, "ERROR:"),
+              r["out"][-400:])
+    r = run("P6", {"setup": "not-complete", "relay": None})
+    check("P6 the console's address and the closing note say 19443, and nothing says 8443",
+          r["rc"] == 0 and has(r, "→ https://<your-server-address>:19443",
+                               "NOTE: Port 19443 is the admin console — never open it")
+          and "8443" not in r["out"], r["out"][-400:])
 
     print(f"\nL42: {PASSED} passed, {FAILED} failed")
     return FAILED
