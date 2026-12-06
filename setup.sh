@@ -1,6 +1,58 @@
 #!/bin/bash
 set -e
 
+# ── Options ───────────────────────────────────────────────
+# Read before the cd below, so a relative licence path means what it
+# meant where the user typed it (D2 of the pull pass's setup.sh, ruled
+# 2026-12-06 14:52 CST). --license is taken too: the console's own button
+# says "Activate License Key" (item 7). Anything else stops the run, so a
+# mistyped option is never read as "no licence given" (D9).
+LICENCE_FILE=""
+LICENCE_GIVEN=0
+usage_line() {
+    echo "  Usage: ./setup.sh [--licence /path/to/your-licence.sparlic]"
+}
+needs_file() {
+    echo "ERROR: --licence needs the path of your licence file."
+    echo ""
+    usage_line
+    exit 1
+}
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --licence|--license)
+            if [ $# -lt 2 ] || [ -z "$2" ]; then
+                needs_file
+            fi
+            LICENCE_FILE=$2
+            LICENCE_GIVEN=1
+            shift 2
+            ;;
+        --licence=*|--license=*)
+            LICENCE_FILE=${1#*=}
+            if [ -z "$LICENCE_FILE" ]; then
+                needs_file
+            fi
+            LICENCE_GIVEN=1
+            shift
+            ;;
+        -h|--help)
+            usage_line
+            exit 0
+            ;;
+        *)
+            echo "ERROR: unknown option: $1"
+            echo ""
+            usage_line
+            exit 1
+            ;;
+    esac
+done
+case "$LICENCE_FILE" in
+    ""|/*) ;;
+    *) LICENCE_FILE="$PWD/$LICENCE_FILE" ;;
+esac
+
 cd "$(dirname "$0")"
 
 # The image tag every service is pinned to. The three images (console,
@@ -64,35 +116,196 @@ if ! command -v openssl &> /dev/null; then
     exit 1
 fi
 
+# curl asks Sparta's download service for the pass that downloads the
+# images (pull pass, 0.1.15). Checked on every run, as the README lists it
+# (D5), though a rerun with the images present sends nothing.
+if ! command -v curl &> /dev/null; then
+    echo "ERROR: curl is not installed."
+    echo ""
+    echo "It is needed to download Sparta's images with your licence."
+    echo "On Ubuntu/Debian:  sudo apt install curl"
+    echo "On RHEL/Rocky:     sudo dnf install curl"
+    exit 1
+fi
+
+# Docker's daemon, asked (item 1, ruled 2026-12-06 14:52 CST). None of the
+# checks above reach it. Without this, a user outside the docker group
+# would be told this release's images are missing, asked for a licence,
+# and then shown the registry refusing a login the daemon refused.
+if ! DOCKER_SERVER=$(docker version --format '{{.Server.Version}}' 2>&1); then
+    echo "ERROR: cannot reach the Docker daemon."
+    echo ""
+    echo "  Docker said: $(printf '%s\n' "$DOCKER_SERVER" | grep -m 1 .)"
+    echo ""
+    echo "  If it says \"permission denied\", add your user to the docker group"
+    echo '  (sudo usermod -aG docker $USER), log out and in again, and run this'
+    echo "  again. This run has changed nothing."
+    exit 1
+fi
+
 # Each check above says when it passed, not only the first (R6). --short
 # is in every Compose v2 this script has met; the full line is the
 # fallback.
 echo "✓ Docker detected: $(docker --version)"
 echo "✓ Docker Compose detected: $(docker compose version --short 2>/dev/null || docker compose version)"
 echo "✓ openssl detected: $(openssl version)"
+echo "✓ curl detected: $(curl --version | head -n 1 | cut -d' ' -f1-2)"
+echo "✓ Docker daemon reachable: ${DOCKER_SERVER%%$'\n'*}"
 echo ""
 
 # ── Refuse to continue on a half-written .env ────────────
 # Presence is not completeness. Any interruption during generation --
 # Ctrl-C, a full disk, a failed sed -- leaves a .env that an
 # existence-only check would happily skip, starting a console that
-# cannot boot. Validate the contents instead.
-if [ -f .env ]; then
-    if grep -qE '^(DB_ENCRYPTION_KEY|CONSOLE_SECRET_KEY)=(__[A-Z]+__)?$' .env; then
-        echo "ERROR: .env exists but is incomplete."
+# cannot boot. Validate the contents instead. (Only reads: it runs before
+# the licence step below, which must change nothing.)
+if [ -f .env ] && grep -qE '^(DB_ENCRYPTION_KEY|CONSOLE_SECRET_KEY)=(__[A-Z]+__)?$' .env; then
+    echo "ERROR: .env exists but is incomplete."
+    echo ""
+    echo "One of the generated secrets is empty or unsubstituted,"
+    echo "which means a previous run of this script did not finish."
+    echo ""
+    echo "If this install has never worked, delete .env and re-run:"
+    echo ""
+    echo "    rm .env && ./setup.sh"
+    echo ""
+    echo "If it HAS worked before, do NOT delete .env -- the"
+    echo "encryption key in it is the only thing that can read your"
+    echo "existing database. Restore it from your backup instead."
+    exit 1
+fi
+
+# ── This release's images, and the licence that downloads them ──
+# Pull pass (0.1.15; design ruled 2026-12-06 12:28 CST, items 7-8; this
+# script's part ruled 14:52). The images are private, in Sparta's own
+# registry. The licence file buys a pull-only registry password, good for
+# 12 hours, from Sparta's download service; the file is sent there and
+# nowhere else, and is not copied, kept or activated here.
+#
+# Tags are immutable in that registry, so an image already on this host
+# under this release's exact name IS the released image: with all three
+# present nothing is downloaded and no licence is needed (reruns, the
+# README's rm .env && ./setup.sh, a rollback). Everything up to the
+# service's answer runs BEFORE .env is created or touched, so every stop
+# here can say "This run has changed nothing" and mean it.
+#
+# Both addresses are fixed: no override from .env or anywhere else
+# (item 8). L42 pins them, and pins IMAGES to docker-compose.yml's three
+# image: lines.
+IMAGE_REPO="592461764167.dkr.ecr.us-east-1.amazonaws.com/sparta"
+PULL_URL="https://pull.sparta.systems/v1/pass"
+REGISTRY=${IMAGE_REPO%%/*}
+IMAGES=("${IMAGE_REPO}:nginx-${SPARTA_VERSION_DEFAULT}"
+        "${IMAGE_REPO}:relay-${SPARTA_VERSION_DEFAULT}"
+        "${IMAGE_REPO}:console-${SPARTA_VERSION_DEFAULT}")
+images_here() {
+    docker image inspect "${IMAGES[@]}" > /dev/null 2>&1
+}
+
+NEED_DOWNLOAD=0
+PASS_DIR=""
+if images_here; then
+    if [ "$LICENCE_GIVEN" -eq 1 ]; then
+        echo "✓ Sparta ${SPARTA_VERSION_DEFAULT} images are already on this host — nothing to download, so --licence was not used"
+    else
+        echo "✓ Sparta ${SPARTA_VERSION_DEFAULT} images are already on this host — nothing to download"
+    fi
+else
+    NEED_DOWNLOAD=1
+    if [ "$LICENCE_GIVEN" -eq 0 ]; then
         echo ""
-        echo "One of the generated secrets is empty or unsubstituted,"
-        echo "which means a previous run of this script did not finish."
+        echo "ERROR: this run must download Sparta ${SPARTA_VERSION_DEFAULT}'s images, and that needs your licence."
         echo ""
-        echo "If this install has never worked, delete .env and re-run:"
+        echo "  Run it again with the .sparlic file from your licence email:"
         echo ""
-        echo "    rm .env && ./setup.sh"
+        echo "      ./setup.sh --licence /path/to/your-licence.sparlic"
         echo ""
-        echo "If it HAS worked before, do NOT delete .env -- the"
-        echo "encryption key in it is the only thing that can read your"
-        echo "existing database. Restore it from your backup instead."
+        echo "  No licence yet? Request a 30-day trial at https://sparta.systems/trial."
+        echo "  This run has changed nothing."
         exit 1
     fi
+    if [ ! -f "$LICENCE_FILE" ] || [ ! -r "$LICENCE_FILE" ]; then
+        echo ""
+        echo "ERROR: cannot read the licence file ${LICENCE_FILE}."
+        echo ""
+        echo "  This run has changed nothing."
+        exit 1
+    fi
+    # The service answers a file over 8 KiB with R1 too; said here in the
+    # same words, so nothing large is sent.
+    if [ "$(wc -c < "$LICENCE_FILE" | tr -d ' ')" -gt 8192 ]; then
+        echo ""
+        echo "ERROR: This is not a Sparta licence file. Use the .sparlic file from your licence email, unchanged."
+        echo ""
+        echo "  This run has changed nothing."
+        exit 1
+    fi
+
+    # This run's own folder (mode 700): the answer's headers, curl's
+    # error, and later Docker's login file. Removed on every way out; a
+    # kill -9 leaves it until reboot, and the password in it ends within
+    # 12 hours. INT and TERM become exits so the EXIT trap runs.
+    PASS_DIR=$(mktemp -d)
+    trap 'rm -rf "$PASS_DIR"' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+
+    # The password goes from curl's output into a shell variable, never a
+    # file of its own; the headers (no secret) go to a file, because
+    # curl's %header{} needs 7.84 and RHEL 8 has 7.61 (D4). No -L: a
+    # redirect is not followed and gets the fallback below.
+    echo "Checking your licence with Sparta's download service..."
+    set +e
+    PASS_REPLY=$(curl --silent --show-error --max-time 30 \
+        --header "Content-Type: text/plain" \
+        --header "X-Sparta-Version: ${SPARTA_VERSION_DEFAULT}" \
+        --data-binary "@${LICENCE_FILE}" \
+        --dump-header "$PASS_DIR/headers" \
+        --write-out '\n%{http_code}' \
+        "$PULL_URL" 2> "$PASS_DIR/curl-error")
+    PASS_RC=$?
+    set -e
+    if [ "$PASS_RC" -ne 0 ]; then
+        echo ""
+        echo "ERROR: could not reach Sparta's download service at ${PULL_URL%/v1/pass}."
+        echo ""
+        echo "  $(head -n 1 "$PASS_DIR/curl-error")"
+        echo ""
+        echo "  Check this host's outbound HTTPS access. Behind a proxy, set"
+        echo "  HTTPS_PROXY and run this again. This run has changed nothing."
+        exit 1
+    fi
+    PASS_CODE=${PASS_REPLY##*$'\n'}
+    PASS_BODY=${PASS_REPLY%$'\n'*}
+    PASS_BODY=${PASS_BODY%%$'\n'*}
+    unset PASS_REPLY
+    PASS_ANSWER=$(tr -d '\r' < "$PASS_DIR/headers" | grep -i '^x-sparta-answer:' | tail -n 1 | cut -d: -f2 | tr -d ' \t')
+
+    # Our own answers carry X-Sparta-Answer (ruled 13:19): a refusal is
+    # printed as it is, its first line only (D8). Anything without it --
+    # AWS's own throttle or timeout, a wrong address -- gets the ruled
+    # fallback. "This run has changed nothing" follows every refusal but
+    # the 500, whose own sentence says it (D6).
+    if [ "$PASS_CODE" = 200 ] && [ "$PASS_ANSWER" = pass ] && [ -n "$PASS_BODY" ]; then
+        PASSWORD=$PASS_BODY
+        unset PASS_BODY
+        echo "✓ Licence accepted for download"
+    elif [ -n "$PASS_ANSWER" ] && [ "$PASS_CODE" != 200 ]; then
+        echo ""
+        echo "ERROR: ${PASS_BODY:0:500}"
+        if [ "$PASS_CODE" != 500 ]; then
+            echo ""
+            echo "  This run has changed nothing."
+        fi
+        exit 1
+    else
+        echo ""
+        echo "ERROR: The download service did not answer as expected (HTTP ${PASS_CODE}). Nothing was changed. Try again in a few minutes, or write to hello@sparta.systems."
+        exit 1
+    fi
+fi
+
+if [ -f .env ]; then
     # ── Version reconciliation ────────────────────────────
     # An upgrade extracts the new release OVER this directory and
     # deliberately does NOT touch .env -- that is what preserves
@@ -272,32 +485,80 @@ if [ -n "$range_problem" ]; then
 fi
 # <<< range check
 
-# ── Pull images ───────────────────────────────────────────
-# Deliberately NOT silenced. These images are the only way to run
-# Sparta -- there is no source tree to build from -- so a failed pull
-# is fatal, not cosmetic. It previously ran as
-# `pull --quiet 2>/dev/null || true`, which hid the error, the exit
-# code and the output all three.
+# ── Download images ───────────────────────────────────────
+# Only when the step above found this release's images missing; the pass
+# is in PASSWORD. Docker's own progress is shown: these images are the
+# only way to run Sparta -- there is no source tree to build from -- so a
+# failed download is fatal and must be seen. (The pull once ran as
+# `pull --quiet 2>/dev/null || true`, which hid all of it.)
 #
-# --profile relay is REQUIRED and its absence was a SECOND, separate
-# hole in the same line. The relay carries profiles: ["relay"] in
-# docker-compose.yml, so a bare `pull` silently skips it: this script
-# validated two of the three images and printed complete success, and
-# a missing relay-<version> tag surfaced later, by hand, as agents
-# that could not connect. Verified 2026-08-28: with the flag, compose
-# pulls 3/3.
-echo "Pulling Sparta images..."
-if ! docker compose --profile relay pull; then
+# docker --config <this run's folder> login + pull, NOT `docker compose
+# pull` under DOCKER_CONFIG (D1, ruled 2026-12-06 14:52 CST): Docker looks
+# for Compose in <config>/cli-plugins, so a Compose installed in
+# ~/.docker/cli-plugins would vanish for the run. login and pull are
+# Docker's own commands. --config also hides the user's current context
+# (item 2), so the endpoint the user's Docker uses goes along as
+# DOCKER_HOST (one already set wins, as in Docker's own rule), and
+# afterwards the user's own Docker must see all three images.
+#
+# The three names are pulled one by one, relay included: a bare `compose
+# pull` once skipped the relay's profile and printed success (2026-08-28).
+pass_docker() {
+    if [ -n "$PASS_ENDPOINT" ]; then
+        DOCKER_HOST="$PASS_ENDPOINT" docker --config "$PASS_DIR/docker" "$@"
+    else
+        docker --config "$PASS_DIR/docker" "$@"
+    fi
+}
+if [ "$NEED_DOWNLOAD" -eq 1 ]; then
     echo ""
-    echo "ERROR: could not pull the Sparta images."
-    echo ""
-    echo "Common causes:"
-    echo "  - no outbound network access from this host"
-    echo "  - not logged in to the registry (run: docker login)"
-    echo "  - SPARTA_VERSION in .env names a tag that does not exist"
-    exit 1
+    echo "Downloading Sparta ${SPARTA_VERSION_DEFAULT} images..."
+    PASS_ENDPOINT=""
+    if [ -z "${DOCKER_HOST:-}" ]; then
+        PASS_ENDPOINT=$(docker context inspect --format '{{.Endpoints.docker.Host}}' 2>/dev/null || true)
+    fi
+    mkdir -m 700 "$PASS_DIR/docker"
+    # printf is a shell builtin: the password is in no process's arguments.
+    if ! LOGIN_SAID=$(printf '%s' "$PASSWORD" | pass_docker login --username AWS --password-stdin "$REGISTRY" 2>&1); then
+        unset PASSWORD
+        echo ""
+        echo "ERROR: could not log in to Sparta's registry with this run's download pass."
+        echo ""
+        echo "  Docker said: $(printf '%s\n' "$LOGIN_SAID" | grep -i -m 1 'error' || printf '%s\n' "$LOGIN_SAID" | grep . | tail -n 1)"
+        echo ""
+        echo "  Run this again in a few minutes. If it happens again, write to"
+        echo "  hello@sparta.systems."
+        exit 1
+    fi
+    unset PASSWORD LOGIN_SAID
+    for image in "${IMAGES[@]}"; do
+        if ! pass_docker pull "$image"; then
+            echo ""
+            echo "ERROR: could not download the Sparta images."
+            echo ""
+            echo "Common causes:"
+            echo "  - this host cannot reach Sparta's registry"
+            echo "    (${REGISTRY}) or Amazon S3 in"
+            echo "    us-east-1 (prod-us-east-1-starport-layer-bucket), where the"
+            echo "    registry keeps image layers, on port 443"
+            echo "  - behind a proxy: Docker uses its own proxy settings, not"
+            echo "    HTTPS_PROXY (https://docs.docker.com/engine/daemon/proxy/)"
+            echo "  - not enough disk space for the images"
+            echo ""
+            echo "Run this again with the same --licence file; running it twice is safe."
+            exit 1
+        fi
+    done
+    if ! images_here; then
+        echo ""
+        echo "ERROR: the images were downloaded, but this host's Docker does not see them."
+        echo ""
+        echo "  Write to hello@sparta.systems with this output."
+        exit 1
+    fi
+    rm -rf "$PASS_DIR"
+    echo "✓ Images downloaded"
 fi
-echo "✓ Images pulled"
 
 # ── Start console + nginx ─────────────────────────────────
 echo ""

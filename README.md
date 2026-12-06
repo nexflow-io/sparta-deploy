@@ -16,7 +16,7 @@ see *Agents* below.
 
 | File | Purpose |
 |---|---|
-| `setup.sh` | Installer. Generates secrets, pulls images, starts the console. |
+| `setup.sh` | Installer. Generates secrets, downloads the images with your licence, starts the console. |
 | `docker-compose.yml` | Service definitions. Images pinned via `SPARTA_VERSION`. |
 | `README.md` | This file. |
 
@@ -29,19 +29,24 @@ Nothing else is needed. There is no source tree to build.
 - A Linux host with **Docker** and the **Docker Compose v2 plugin**
   - `apt install docker.io` does **not** include Compose v2. On
     Ubuntu/Debian you also need `apt install docker-compose-v2`.
-- **openssl** (present on most server distributions)
-- Registry credentials. The images are private, so pulling them needs a
-  read-only credential. If you do not have one, email hello@sparta.systems
-  and ask for access.
-- A **licence**. Sparta runs only with one: without it no tunnel is
-  served and none can be created. Registering brings a 30-day trial
-  licence with the registry credential — a file ending in `.sparlic`.
+- **openssl** and **curl** (present on most server distributions)
+- A **licence** — a file ending in `.sparlic`. Sparta runs only with one:
+  without it no tunnel is served and none can be created. It is also
+  what downloads Sparta's images. A 30-day trial licence can be
+  requested at https://sparta.systems/trial.
 - Inbound network access to the host on ports **443** and **19443**
   (see *Firewall* below)
+- Outbound HTTPS (port 443) from the host to `pull.sparta.systems`, to
+  Sparta's registry `592461764167.dkr.ecr.us-east-1.amazonaws.com`,
+  and to Amazon S3 in us-east-1 (`prod-us-east-1-starport-layer-bucket`),
+  where the registry keeps image layers. Behind a proxy: the
+  installer's own request uses `HTTPS_PROXY`; Docker's downloads use
+  [Docker's proxy settings](https://docs.docker.com/engine/daemon/proxy/).
 
-The installer checks Docker, Compose v2 and openssl, and stops with a
-clear message if any is missing. It cannot check your credentials or
-your firewall.
+The installer checks Docker, Compose v2, openssl and curl, and that it
+can reach Docker. When it must download images, it checks your licence
+with Sparta's download service before it changes anything. It cannot
+check your firewall.
 
 ---
 
@@ -50,6 +55,8 @@ your firewall.
 Choose a permanent location. **This directory is your install root, not
 a temporary download** — see *Back up your .env* below.
 
+Copy your `.sparlic` file to the host first (for example with `scp`).
+
 ```bash
 curl -fsSLO https://<download-url>/sparta-<version>.tar.gz
 sudo mkdir -p /opt/sparta
@@ -57,19 +64,27 @@ sudo tar xzf sparta-<version>.tar.gz -C /opt/sparta
 sudo chown -R "$(id -un):$(id -gn)" /opt/sparta
 cd /opt/sparta
 
-docker login          # use the credentials from your registration email
-
-./setup.sh
+./setup.sh --licence /path/to/your-licence.sparlic
 ```
 
 `setup.sh` will:
 
-1. Check Docker, Compose v2 and openssl
-2. Generate this install's encryption keys into `.env`
-3. Pull the Sparta images
-4. Start the console and wait until it is genuinely healthy
+1. Check Docker, Compose v2, openssl and curl
+2. If this release's images are not on the host yet, check your licence
+   with Sparta's download service
+3. Generate this install's encryption keys into `.env`
+4. Download the Sparta images, if they are not on the host yet
+5. Start the console and wait until it is genuinely healthy
 
 It prints the console URL when it finishes.
+
+Your licence file is sent to `pull.sparta.systems` and nowhere else. It
+is not copied, kept or activated — you activate it in the console
+(below). The answer is a registry login that can only download Sparta's
+images and lasts 12 hours; `setup.sh` uses it for this download only
+and removes it from the host when it finishes. Each request is logged
+with the licence's serial, the time, the requesting address, the Sparta
+version asked for and the answer, and the log is kept for about 90 days.
 
 ### Then complete the setup wizard
 
@@ -656,15 +671,16 @@ re-run the installer:
 cd /opt/sparta
 curl -fsSLO https://<download-url>/sparta-<new-version>.tar.gz
 tar xzf sparta-<new-version>.tar.gz
-./setup.sh
+./setup.sh --licence /path/to/your-licence.sparlic
 docker compose --profile relay up -d relay
 ```
 
-**This host must still be logged in to Sparta's registry** — the
-`docker login` from your install, with the credentials from your
-registration email. `setup.sh` pulls the new images, and if the login is
-missing it stops at the pull and says so. Log in and run `./setup.sh`
-again; running it twice is safe.
+**Use your current licence** — the one active in your console — copied
+to the host. A licence downloads Sparta while it is served: a trial to
+its last day, a paid licence to the end of its grace period. A revoked
+licence, or one that has stopped, does not; `setup.sh` says which and
+what to do, before it changes anything. If it stops at the download
+itself, run it again with the same file; running it twice is safe.
 
 Extracting over the top is intentional. It keeps `.env` — and therefore
 your encryption key — exactly where it is. **Do not create a new
@@ -943,10 +959,11 @@ says why (most often a certificate or site config nginx refused). Docker
 does not restart an unhealthy container; fix the cause, then
 `docker compose restart nginx`.
 
-**Image pull fails.**
-Confirm `docker login` succeeded with the credentials from your
-registration email, and that `SPARTA_VERSION` in `.env` names a real
-release.
+**Image download fails.**
+`setup.sh` says why. An answer from the download service says what to
+do. If the download itself fails, check the host's outbound access
+(*Requirements*, above) — with a proxy, Docker's own proxy settings —
+and its free disk space.
 
 **What to send when you contact support.**
 

@@ -11,8 +11,9 @@
 #   reachable through nginx on 19443.
 #
 # Quick start:
-#   1. ./setup.sh   (writes .env incl. DB_ENCRYPTION_KEY, pulls
-#                    images, brings up console + nginx)
+#   1. ./setup.sh --licence /path/to/your-licence.sparlic
+#      (writes .env incl. DB_ENCRYPTION_KEY, downloads the images
+#      with your licence, brings up console + nginx)
 #   2. Open https://your-server:19443 — the setup wizard. nginx serves
 #      a temporary self-signed cert until the wizard installs the real
 #      one, so expect a browser warning on this first visit.
@@ -30,9 +31,11 @@
 # at all. Agents are not images: each agent host is upgraded with
 # the installer the console carries (see README.md).
 #
-# To upgrade: set SPARTA_VERSION in .env, then
-#   docker compose pull && docker compose up -d
+# To upgrade: extract the new release over this directory and run
+#   ./setup.sh --licence /path/to/your-licence.sparlic
 #   docker compose --profile relay up -d
+# (README.md, Upgrading). setup.sh downloads the new images with your
+# licence; a plain `docker compose pull` has no registry login.
 
 name: sparta
 
@@ -41,7 +44,7 @@ services:
   # ── Nginx ────────────────────────────────────────────────
   # TLS termination + routing. Started by setup.sh.
   nginx:
-    image: spartahq/sparta:nginx-${SPARTA_VERSION:-REPLACE_ME}
+    image: 592461764167.dkr.ecr.us-east-1.amazonaws.com/sparta:nginx-${SPARTA_VERSION:-REPLACE_ME}
     container_name: sparta-nginx
     restart: unless-stopped
     # No process in it may gain privileges through exec (no-new-privileges,
@@ -90,7 +93,7 @@ services:
   # WebSocket server — plain WS on internal port 8443.
   # TLS is handled by nginx on 443; the relay never terminates TLS.
   relay:
-    image: spartahq/sparta:relay-${SPARTA_VERSION:-REPLACE_ME}
+    image: 592461764167.dkr.ecr.us-east-1.amazonaws.com/sparta:relay-${SPARTA_VERSION:-REPLACE_ME}
     container_name: sparta-relay
     restart: unless-stopped
     security_opt:
@@ -141,7 +144,7 @@ services:
   # 19443. Port 8081 is the container-internal listener and must not
   # be published: doing so bypasses TLS termination entirely.
   console:
-    image: spartahq/sparta:console-${SPARTA_VERSION:-REPLACE_ME}
+    image: 592461764167.dkr.ecr.us-east-1.amazonaws.com/sparta:console-${SPARTA_VERSION:-REPLACE_ME}
     container_name: sparta-console
     restart: unless-stopped
     security_opt:
