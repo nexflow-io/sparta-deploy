@@ -11,7 +11,7 @@ import tempfile
 
 ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", ".."))
 SUITE = os.path.join(ROOT, "tests", "test_setup_sh.py")
-SH, DC = "setup.sh", "docker-compose.yml"
+SH, DC, RD = "setup.sh", "docker-compose.yml", "README.md"
 
 B = [
     # options (D2, D9, item 7)
@@ -84,8 +84,18 @@ esac
     (SH, '''    trap 'rm -rf "$PASS_DIR"' EXIT\n''', '', "LR1"),
     (SH, '    mkdir -m 700 "$PASS_DIR/docker"', '    mkdir -m 755 "$PASS_DIR/docker"', "LA1"),
     # wording (ruled 14:52)
-    (SH, '            echo "    us-east-1 (prod-us-east-1-starport-layer-bucket), where the"',
-         '            echo "    us-east-1, where the"', "LP1"),
+    (SH, '            echo "    us-east-1, where the registry keeps image layers"\n'
+         '            echo "    (prod-us-east-1-starport-layer-bucket.s3.us-east-1.amazonaws.com),"\n'
+         '            echo "    on port 443"\n',
+         '            echo "    us-east-1 (prod-us-east-1-starport-layer-bucket), where the"\n'
+         '            echo "    registry keeps image layers, on port 443"\n', "LP1"),
+    # follow-up (ruled 2026-12-07 22:29): one blank line before W7, the full layer host, the Firewall pointer
+    (SH, '        # refusals here follow it directly).\n        echo "ERROR: this run must',
+         '        # refusals here follow it directly).\n        echo ""\n        echo "ERROR: this run must', "LI3"),
+    (RD, '  (`prod-us-east-1-starport-layer-bucket.s3.us-east-1.amazonaws.com`).\n',
+         '  (`prod-us-east-1-starport-layer-bucket`).\n', "LM4"),
+    (RD, "The server also needs outbound HTTPS to download Sparta's images; the\nthree addresses are under *Requirements*.\n",
+         '', "LM5"),
     (SH, '        echo "ERROR: could not log in to Sparta\'s registry with this run\'s download pass."',
          '        echo "ERROR: the registry did not accept this run\'s download pass."', "LG1"),
     # the compose file (item 8)
@@ -101,7 +111,7 @@ def main():
     for n, (f, old, new, want) in enumerate(B, 1):
         d = os.path.join(base, f"b{n:02d}")
         os.makedirs(d)
-        for x in (SH, DC):
+        for x in (SH, DC, RD):
             shutil.copy(os.path.join(ROOT, x), os.path.join(d, x))
         p = os.path.join(d, f)
         s = open(p, encoding="utf-8").read()

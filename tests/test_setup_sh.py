@@ -599,6 +599,9 @@ def lcheck(label, cond, detail=""):
 def pull_pass():
     print("\nL -- the pull pass: options, the licence, the download")
     w7 = f"ERROR: this run must download Sparta {V}'s images, and that needs your licence."
+    # The prerequisites end with one blank line; these refusals follow it
+    # with none of their own (follow-up F2 and review item 4, ruled 2026-12-07 22:29).
+    after = "✓ Docker daemon reachable: 29.1.3\n\nERROR: "
 
     # Options
     for nm, args in (("O1", ["--licence", "LIC"]), ("O1b", ["--licence=LIC"]),
@@ -656,9 +659,9 @@ def pull_pass():
                                   "so --licence was not used") and no_curl(r), r["out"][-300:])
     for nm, imgs, env in (("I3", "missing", None), ("I3b", "missing", env_text(OLD)), ("I4", "partial", env_text(OLD))):
         r = run(nm, dict(NEW, images=imgs), env=env, mode=0o600 if env else None)
-        lcheck(f"{nm} images {imgs}{', an earlier .env' if env else ''}, no --licence: W7, exit 1, "
+        lcheck(f"{nm} images {imgs}{', an earlier .env' if env else ''}, no --licence: W7 after one blank line, exit 1, "
               f"{'.env as it was' if env else 'no .env'}, no request",
-              r["rc"] == 1 and has(r, w7, "Run it again with the .sparlic file from your licence email:",
+              r["rc"] == 1 and has(r, after + w7[len("ERROR: "):], "Run it again with the .sparlic file from your licence email:",
                                    "./setup.sh --licence /path/to/your-licence.sparlic",
                                    "No licence yet? Request a 30-day trial at https://sparta.systems/trial.",
                                    CHANGED_NOTHING)
@@ -666,12 +669,12 @@ def pull_pass():
 
     # The file
     r = run("L1", dict(NEW, images="missing"), args=["--licence", "/nonexistent/x.sparlic"])
-    lcheck("L1 an unreadable file: W8 naming it, exit 1, no .env, no request",
-          r["rc"] == 1 and has(r, "ERROR: cannot read the licence file /nonexistent/x.sparlic.", CHANGED_NOTHING)
+    lcheck("L1 an unreadable file: W8 naming it after one blank line, exit 1, no .env, no request",
+          r["rc"] == 1 and has(r, after + "cannot read the licence file /nonexistent/x.sparlic.", CHANGED_NOTHING)
           and r["env"] is None and no_curl(r), r["out"][-300:])
     r = run_l("L2", dict(NEW, images="missing"), licence="x" * 8193)
-    lcheck("L2 a file over 8 KiB: R1's words, exit 1, no .env, no request",
-          r["rc"] == 1 and has(r, "ERROR: " + R["R1"][1], CHANGED_NOTHING) and r["env"] is None
+    lcheck("L2 a file over 8 KiB: R1's words after one blank line, exit 1, no .env, no request",
+          r["rc"] == 1 and has(r, after + R["R1"][1], CHANGED_NOTHING) and r["env"] is None
           and no_curl(r), r["out"][-300:])
     r = run_l("L2b", dict(NEW, images="missing"), licence="x" * 8192)
     lcheck("L2b exactly 8 KiB is sent", r["rc"] == 0 and not no_curl(r), r["out"][-300:])
@@ -768,8 +771,10 @@ def pull_pass():
     r = run_l("P1", dict(NEW, images="missing", pull_fails=names(V)[1]))
     lcheck("P1 a pull fails: W17, exit 1, folder gone",
           r["rc"] == 1 and has(r, "ERROR: could not download the Sparta images.",
-                               "(592461764167.dkr.ecr.us-east-1.amazonaws.com) or Amazon S3 in",
-                               "us-east-1 (prod-us-east-1-starport-layer-bucket), where the",
+                               "(592461764167.dkr.ecr.us-east-1.amazonaws.com) or Amazon S3 in\n"
+                               "    us-east-1, where the registry keeps image layers\n"
+                               "    (prod-us-east-1-starport-layer-bucket.s3.us-east-1.amazonaws.com),\n"
+                               "    on port 443\n",
                                "HTTPS_PROXY (https://docs.docker.com/engine/daemon/proxy/)",
                                "Run this again with the same --licence file; running it twice is safe.")
           and hasnt(r, CHANGED_NOTHING, "not logged in", "docker login") and r["tmp_left"] == [],
@@ -799,6 +804,20 @@ def pull_pass():
     lcheck("M3 in the code (comments aside): no compose pull, no DOCKER_CONFIG=, no -L / --location",
           "compose --profile relay pull" not in code and "DOCKER_CONFIG" not in code
           and not re.search(r"\s(-L|--location)\b", code), "")
+    # The README beside setup.sh: in the repository, and in release.sh's
+    # package, which copies it there before running this suite.
+    readme_p = os.path.join(os.path.dirname(SCRIPT), "README.md")
+    readme = open(readme_p, encoding="utf-8").read() if os.path.exists(readme_p) else ""
+    host = "prod-us-east-1-starport-layer-bucket.s3.us-east-1.amazonaws.com"
+    bare = re.compile(r"prod-us-east-1-starport-layer-bucket(?!\.s3\.us-east-1\.amazonaws\.com)")
+    lcheck("M4 the layer host in full, once in setup.sh and once in the README beside it; the bucket name never alone",
+          bool(readme) and SRC.count(host) == 1 and readme.count(host) == 1
+          and not bare.search(SRC) and not bare.search(readme),
+          f"README {'found' if readme else 'MISSING at ' + readme_p}; setup.sh {SRC.count(host)}, README {readme.count(host)}")
+    fw = re.search(r"^## Firewall\n(.*?)^## ", readme, re.M | re.S)
+    lcheck("M5 the README's Firewall section points to the outbound addresses under Requirements",
+          bool(fw) and "The server also needs outbound HTTPS to download Sparta's images; the three addresses are under "
+          "*Requirements*." in " ".join(fw.group(1).split()), "")
 
 
 if __name__ == "__main__":

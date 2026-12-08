@@ -213,7 +213,8 @@ if images_here; then
 else
     NEED_DOWNLOAD=1
     if [ "$LICENCE_GIVEN" -eq 0 ]; then
-        echo ""
+        # No blank line first: the prerequisites end with one (all three
+        # refusals here follow it directly).
         echo "ERROR: this run must download Sparta ${SPARTA_VERSION_DEFAULT}'s images, and that needs your licence."
         echo ""
         echo "  Run it again with the .sparlic file from your licence email:"
@@ -225,7 +226,6 @@ else
         exit 1
     fi
     if [ ! -f "$LICENCE_FILE" ] || [ ! -r "$LICENCE_FILE" ]; then
-        echo ""
         echo "ERROR: cannot read the licence file ${LICENCE_FILE}."
         echo ""
         echo "  This run has changed nothing."
@@ -234,7 +234,6 @@ else
     # The service answers a file over 8 KiB with R1 too; said here in the
     # same words, so nothing large is sent.
     if [ "$(wc -c < "$LICENCE_FILE" | tr -d ' ')" -gt 8192 ]; then
-        echo ""
         echo "ERROR: This is not a Sparta licence file. Use the .sparlic file from your licence email, unchanged."
         echo ""
         echo "  This run has changed nothing."
@@ -539,8 +538,9 @@ if [ "$NEED_DOWNLOAD" -eq 1 ]; then
             echo "Common causes:"
             echo "  - this host cannot reach Sparta's registry"
             echo "    (${REGISTRY}) or Amazon S3 in"
-            echo "    us-east-1 (prod-us-east-1-starport-layer-bucket), where the"
-            echo "    registry keeps image layers, on port 443"
+            echo "    us-east-1, where the registry keeps image layers"
+            echo "    (prod-us-east-1-starport-layer-bucket.s3.us-east-1.amazonaws.com),"
+            echo "    on port 443"
             echo "  - behind a proxy: Docker uses its own proxy settings, not"
             echo "    HTTPS_PROXY (https://docs.docker.com/engine/daemon/proxy/)"
             echo "  - not enough disk space for the images"

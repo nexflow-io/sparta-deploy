@@ -38,9 +38,10 @@ Nothing else is needed. There is no source tree to build.
   (see *Firewall* below)
 - Outbound HTTPS (port 443) from the host to `pull.sparta.systems`, to
   Sparta's registry `592461764167.dkr.ecr.us-east-1.amazonaws.com`,
-  and to Amazon S3 in us-east-1 (`prod-us-east-1-starport-layer-bucket`),
-  where the registry keeps image layers. Behind a proxy: the
-  installer's own request uses `HTTPS_PROXY`; Docker's downloads use
+  and to Amazon S3 in us-east-1, where the registry keeps image layers
+  (`prod-us-east-1-starport-layer-bucket.s3.us-east-1.amazonaws.com`).
+  Behind a proxy: the installer's own request uses `HTTPS_PROXY`;
+  Docker's downloads use
   [Docker's proxy settings](https://docs.docker.com/engine/daemon/proxy/).
 
 The installer checks Docker, Compose v2, openssl and curl, and that it
@@ -191,6 +192,9 @@ Agents dial *out* to the relay, so 443 only needs to accept connections
 from the networks your agents run on. Many sites egress through a small,
 fixed set of addresses — if yours does, scope the rule to them. Open it
 to the world only when you cannot enumerate them.
+
+The server also needs outbound HTTPS to download Sparta's images; the
+three addresses are under *Requirements*.
 
 **Port 443 serves exactly one path.** The relay's WebSocket endpoint,
 and nothing else. Requests to any other path are refused, and the admin
