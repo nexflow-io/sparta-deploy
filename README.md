@@ -26,7 +26,9 @@ Nothing else is needed. There is no source tree to build.
 
 ## Requirements
 
-- A Linux host with **Docker** and the **Docker Compose v2 plugin**
+- A Linux host with **Docker** and the **Docker Compose v2 plugin**,
+  at least **2 vCPUs, 2 GiB of memory and 10 GB of free disk**.
+  Tested: **Ubuntu 26.04 LTS** on x86_64.
   - `apt install docker.io` does **not** include Compose v2. On
     Ubuntu/Debian you also need `apt install docker-compose-v2`.
 - **openssl** and **curl** (present on most server distributions)
@@ -44,6 +46,13 @@ Nothing else is needed. There is no source tree to build.
   Docker's downloads use
   [Docker's proxy settings](https://docs.docker.com/engine/daemon/proxy/).
 
+Every byte of every tunnel passes through this host, so its network
+bounds all your tunnels together. Burstable cloud instances fall to
+their baseline bandwidth when their credits run out (an AWS
+t3.small carried about 85 MB/s on credits, and its baseline is about
+16 MB/s); use a fixed-bandwidth instance for sustained traffic. The
+relay keeps itself within half of the host's memory.
+
 The installer checks Docker, Compose v2, openssl and curl, and that it
 can reach Docker. When it must download images, it checks your licence
 with Sparta's download service before it changes anything. It cannot
@@ -51,20 +60,62 @@ check your firewall.
 
 ---
 
-## Install
+## Quick install
+
+Follow these steps in order. Each one says what to do and how to tell
+it worked. Everything after them is reference.
+
+### 1. Before you start
+
+Have these ready. The installer cannot check most of them for you.
+
+- **A host that meets the *Requirements* above**, with Docker and the
+  Compose v2 plugin installed.
+- **A user that can run Docker.** `setup.sh` runs without `sudo`, so your
+  user must be in the `docker` group:
+
+  ```bash
+  sudo usermod -aG docker "$USER"   # then log out and back in
+  docker version                    # shows a Server section when it works
+  ```
+
+  Membership of the `docker` group is as powerful as root on this host;
+  give it only to the people who administer Sparta.
+- **Your licence file** (`.sparlic`), copied to the host, for example
+  with `scp`.
+- **Your firewall rules.** Inbound **443** from the networks your agents
+  connect out from, and inbound **19443** from your own address only (or
+  use the SSH tunnel under *Firewall*). On a cloud server this is its
+  security group. Without 19443 open to you, the console's address will
+  simply time out in step 5.
+- **For domain mode (recommended):** a DNS name that already points at
+  this host, and its TLS certificate as two PEM files — the certificate
+  with its chain (for example `fullchain.pem`) and the private key (for
+  example `privkey.pem`). The wizard asks you to choose both files. For
+  an evaluation you can use IP mode instead, with no certificate; see
+  step 5.
+
+### 2. Download Sparta and check the download
 
 Choose a permanent location. **This directory is your install root, not
-a temporary download** — see *Back up your .env* below.
-
-Copy your `.sparlic` file to the host first (for example with `scp`).
+a temporary download** — see *Back up your `.env`* below.
 
 ```bash
 curl -fsSLO https://<download-url>/sparta-<version>.tar.gz
+curl -fsSLO https://<download-url>/sparta-<version>.tar.gz.sha256
+sha256sum -c sparta-<version>.tar.gz.sha256
 sudo mkdir -p /opt/sparta
 sudo tar xzf sparta-<version>.tar.gz -C /opt/sparta
 sudo chown -R "$(id -un):$(id -gn)" /opt/sparta
 cd /opt/sparta
+```
 
+`sha256sum -c` must print `OK`. If it does not, do not unpack the file;
+download it again.
+
+### 3. Run the installer
+
+```bash
 ./setup.sh --licence /path/to/your-licence.sparlic
 ```
 
@@ -77,7 +128,8 @@ cd /opt/sparta
 4. Download the Sparta images, if they are not on the host yet
 5. Start the console and wait until it is genuinely healthy
 
-It prints the console URL when it finishes.
+It prints the console URL when it finishes. If it stops, it says why,
+and a run that stops before step 3 has changed nothing.
 
 Your licence file is sent to `pull.sparta.systems` and nowhere else. It
 is not copied, kept or activated — you activate it in the console
@@ -87,7 +139,19 @@ and removes it from the host when it finishes. Each request is logged
 with the licence's serial, the time, the requesting address, the Sparta
 version asked for and the answer, and the log is kept for about 90 days.
 
-### Then complete the setup wizard
+### 4. Back up your `.env` — now
+
+`.env` in `/opt/sparta` holds the key that decrypts every credential
+Sparta issues to your agents. Copy it somewhere other than this server
+before you go on:
+
+```bash
+cp /opt/sparta/.env ~/sparta-env-backup      # then move it OFF this server
+```
+
+Why this matters, and what else to keep: *Back up your `.env`*, below.
+
+### 5. Complete the setup wizard
 
 Open the URL it printed — `https://<your-server>:19443`.
 
@@ -106,7 +170,7 @@ username and password.
 > starts in IP mode can move to domain mode later, under
 > **Settings → Deployment mode**, without reinstalling.
 
-### Then activate your licence
+### 6. Activate your licence
 
 Sign in, open **Settings**, and in the licence card choose **Activate
 License Key**. Choose your `.sparlic` file and click **Activate
@@ -122,10 +186,10 @@ everything comes back when a valid licence is activated, with no Apply
 Config and nothing to do on any agent's host. The console manual
 (**Documentation → Licensing**) has the details.
 
-### Then start the relay
+### 7. Start the relay
 
 The relay is **not** started by `setup.sh`, and nothing starts it for
-you:
+you. From `/opt/sparta`:
 
 ```bash
 docker compose --profile relay up -d relay
@@ -144,6 +208,9 @@ in the wizard, and a published port range cannot be changed on a
 running container. Starting it before the wizard would publish the
 wrong range.
 
+Within a minute, `docker compose ps` should list the relay, the console
+and nginx, each `Up` and `healthy`.
+
 Later, from the install directory (`/opt/sparta`), the relay is run
 with the same commands the console's Settings page shows:
 
@@ -160,6 +227,14 @@ published range cannot change on a running one:
 ```bash
 docker compose --profile relay down && docker compose --profile relay up -d
 ```
+
+### 8. Your first tunnel
+
+In the console, open **Documentation → A. Direct connection** (under
+*02 · Implementation*). It walks through the first tunnel end to end:
+create the tunnel, add a data source, install its Data Agent from the
+tunnel's panel, see it come online, and point your application at the
+relay. *Agents*, below, says what an agent host needs.
 
 ### Optional: set a support address
 
@@ -756,7 +831,7 @@ installed is refused unless you add `--allow-downgrade`.
 
 - **A licence is required.** An install with no licence stops every
   tunnel when the upgraded console starts. Have your licence file ready
-  and activate it straight after the upgrade (*Then activate your
+  and activate it straight after the upgrade (*6. Activate your
   licence*, above); the tunnels come back as soon as it is active, with
   no Apply Config and nothing to do on any agent's host.
 - **Agents are no longer containers.** Replace each agent's container
