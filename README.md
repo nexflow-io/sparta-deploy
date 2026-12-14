@@ -864,10 +864,13 @@ manage them.
 | 0.1.11 | 6 |
 | 0.1.12 | 6 |
 | 0.1.13 | 7 |
+| 0.1.14 | 12 |
+| 0.1.15 | 12 |
 
 So 0.1.13 rolls back to none of them: its console moves the database
 to schema 7. 0.1.12 rolls back to 0.1.11 or 0.1.10, and none of them
-to 0.1.9.
+to 0.1.9. 0.1.14 was never published, so 0.1.15 has no release to roll
+back to.
 Each release's notes say its schema version. If you have rolled back
 across a change and the console will not start, go forward again to the
 release you came from: it needs no migration and starts as it was.
