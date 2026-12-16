@@ -11,14 +11,14 @@
 #   reachable through nginx on 19443.
 #
 # Quick start:
-#   1. ./setup.sh --licence /path/to/your-licence.sparlic
+#   1. ./setup.sh --license /path/to/your-license.sparlic
 #      (writes .env incl. DB_ENCRYPTION_KEY, downloads the images
-#      with your licence, brings up console + nginx)
+#      with your license, brings up console + nginx)
 #   2. Open https://your-server:19443 — the setup wizard. nginx serves
 #      a temporary self-signed cert until the wizard installs the real
 #      one, so expect a browser warning on this first visit.
 #   3. Complete the wizard.
-#   4. Activate a licence under Settings. Sparta runs only with one.
+#   4. Activate a license under Settings. Sparta runs only with one.
 #   5. docker compose --profile relay up -d
 #   6. Console stays at https://your-server:19443
 #
@@ -32,10 +32,10 @@
 # the installer the console carries (see README.md).
 #
 # To upgrade: extract the new release over this directory and run
-#   ./setup.sh --licence /path/to/your-licence.sparlic
+#   ./setup.sh --license /path/to/your-license.sparlic
 #   docker compose --profile relay up -d
 # (README.md, Upgrading). setup.sh downloads the new images with your
-# licence; a plain `docker compose pull` has no registry login.
+# license; a plain `docker compose pull` has no registry login.
 
 name: sparta
 
@@ -180,7 +180,7 @@ services:
       - SPARTA_VERSION=${SPARTA_VERSION:-}
       # Optional: your own support address. The console's manual shows
       # it as the address for help with the product. Ships EMPTY:
-      # unset, it shows none. The licence notices do not use it --
+      # unset, it shows none. The license notices do not use it --
       # they always name hello@sparta.systems. Set it here and restart
       # the console; it is deliberately not compiled in, so changing
       # it never needs a rebuild.

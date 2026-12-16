@@ -16,7 +16,7 @@ see *Agents* below.
 
 | File | Purpose |
 |---|---|
-| `setup.sh` | Installer. Generates secrets, downloads the images with your licence, starts the console. |
+| `setup.sh` | Installer. Generates secrets, downloads the images with your license, starts the console. |
 | `docker-compose.yml` | Service definitions. Images pinned via `SPARTA_VERSION`. |
 | `README.md` | This file. |
 
@@ -32,9 +32,9 @@ Nothing else is needed. There is no source tree to build.
   - `apt install docker.io` does **not** include Compose v2. On
     Ubuntu/Debian you also need `apt install docker-compose-v2`.
 - **openssl** and **curl** (present on most server distributions)
-- A **licence** — a file ending in `.sparlic`. Sparta runs only with one:
+- A **license** — a file ending in `.sparlic`. Sparta runs only with one:
   without it no tunnel is served and none can be created. It is also
-  what downloads Sparta's images. A 30-day trial licence can be
+  what downloads Sparta's images. A 30-day trial license can be
   requested at https://sparta.systems/trial.
 - Inbound network access to the host on ports **443** and **19443**
   (see *Firewall* below)
@@ -54,7 +54,7 @@ t3.small carried about 85 MB/s on credits, and its baseline is about
 relay keeps itself within half of the host's memory.
 
 The installer checks Docker, Compose v2, openssl and curl, and that it
-can reach Docker. When it must download images, it checks your licence
+can reach Docker. When it must download images, it checks your license
 with Sparta's download service before it changes anything. It cannot
 check your firewall.
 
@@ -81,7 +81,7 @@ Have these ready. The installer cannot check most of them for you.
 
   Membership of the `docker` group is as powerful as root on this host;
   give it only to the people who administer Sparta.
-- **Your licence file** (`.sparlic`), copied to the host, for example
+- **Your license file** (`.sparlic`), copied to the host, for example
   with `scp`.
 - **Your firewall rules.** Inbound **443** from the networks your agents
   connect out from, and inbound **19443** from your own address only (or
@@ -116,13 +116,13 @@ download it again.
 ### 3. Run the installer
 
 ```bash
-./setup.sh --licence /path/to/your-licence.sparlic
+./setup.sh --license /path/to/your-license.sparlic
 ```
 
 `setup.sh` will:
 
 1. Check Docker, Compose v2, openssl and curl
-2. If this release's images are not on the host yet, check your licence
+2. If this release's images are not on the host yet, check your license
    with Sparta's download service
 3. Generate this install's encryption keys into `.env`
 4. Download the Sparta images, if they are not on the host yet
@@ -131,12 +131,12 @@ download it again.
 It prints the console URL when it finishes. If it stops, it says why,
 and a run that stops before step 3 has changed nothing.
 
-Your licence file is sent to `pull.sparta.systems` and nowhere else. It
+Your license file is sent to `pull.sparta.systems` and nowhere else. It
 is not copied, kept or activated — you activate it in the console
 (below). The answer is a registry login that can only download Sparta's
 images and lasts 12 hours; `setup.sh` uses it for this download only
 and removes it from the host when it finishes. Each request is logged
-with the licence's serial, the time, the requesting address, the Sparta
+with the license's serial, the time, the requesting address, the Sparta
 version asked for and the answer, and the log is kept for about 90 days.
 
 ### 4. Back up your `.env` — now
@@ -170,19 +170,19 @@ username and password.
 > starts in IP mode can move to domain mode later, under
 > **Settings → Deployment mode**, without reinstalling.
 
-### 6. Activate your licence
+### 6. Activate your license
 
-Sign in, open **Settings**, and in the licence card choose **Activate
+Sign in, open **Settings**, and in the license card choose **Activate
 License Key**. Choose your `.sparlic` file and click **Activate
 License**.
 
-Until a licence is active, a notice above every page says so, and
+Until a license is active, a notice above every page says so, and
 nothing can be created. Once it is active, the same place shows the
-licence's last day whenever there is something to act on. A trial covers
-one tunnel for 30 days. A paid licence runs to the end of its paid
-period and then for a 14-day grace period. When a licence ends without a
+license's last day whenever there is something to act on. A trial covers
+one tunnel for 30 days. A paid license runs to the end of its paid
+period and then for a 14-day grace period. When a license ends without a
 new one activated, **every tunnel stops** — nothing is deleted, and
-everything comes back when a valid licence is activated, with no Apply
+everything comes back when a valid license is activated, with no Apply
 Config and nothing to do on any agent's host. The console manual
 (**Documentation → Licensing**) has the details.
 
@@ -240,7 +240,7 @@ relay. *Agents*, below, says what an agent host needs.
 
 The console's manual can show an address of your own as the one to
 write to for help with the product. It ships empty, and shows nothing
-at all until you set one. The licence notices do not use it: they
+at all until you set one. The license notices do not use it: they
 always name hello@sparta.systems. To set it, add this to `.env` in
 your install directory:
 
@@ -750,14 +750,14 @@ re-run the installer:
 cd /opt/sparta
 curl -fsSLO https://<download-url>/sparta-<new-version>.tar.gz
 tar xzf sparta-<new-version>.tar.gz
-./setup.sh --licence /path/to/your-licence.sparlic
+./setup.sh --license /path/to/your-license.sparlic
 docker compose --profile relay up -d relay
 ```
 
-**Use your current licence** — the one active in your console — copied
-to the host. A licence downloads Sparta while it is served: a trial to
-its last day, a paid licence to the end of its grace period. A revoked
-licence, or one that has stopped, does not; `setup.sh` says which and
+**Use your current license** — the one active in your console — copied
+to the host. A license downloads Sparta while it is served: a trial to
+its last day, a paid license to the end of its grace period. A revoked
+license, or one that has stopped, does not; `setup.sh` says which and
 what to do, before it changes anything. If it stops at the download
 itself, run it again with the same file; running it twice is safe.
 
@@ -829,10 +829,10 @@ installed is refused unless you add `--allow-downgrade`.
 
 0.1.10 changes two things that an install of 0.1.9 or earlier meets once:
 
-- **A licence is required.** An install with no licence stops every
-  tunnel when the upgraded console starts. Have your licence file ready
+- **A license is required.** An install with no license stops every
+  tunnel when the upgraded console starts. Have your license file ready
   and activate it straight after the upgrade (*6. Activate your
-  licence*, above); the tunnels come back as soon as it is active, with
+  license*, above); the tunnels come back as soon as it is active, with
   no Apply Config and nothing to do on any agent's host.
 - **Agents are no longer containers.** Replace each agent's container
   with an agent installed from the console:
@@ -919,7 +919,7 @@ agent with `tls_verify: true` will not connect. 0.1.11 and later can.
 Most confusing symptoms come down to a gap between what the console
 shows and what the relay has loaded. The console holds the tunnels you
 created; the relay serves only what is in its own config file. Those can
-differ — when a licence does not cover a tunnel, after a tunnel is
+differ — when a license does not cover a tunnel, after a tunnel is
 deactivated, or when a change was never applied.
 
 ```bash
@@ -950,8 +950,8 @@ restore `.env` from your backup instead.
 
 **Nothing can be created, or every tunnel has stopped.**
 Read the notice above every page in the console: it says whether no
-licence is active or which licence ended, and when. Activate a valid
-licence under **Settings**; tunnels come back without Apply Config. An
+license is active or which license ended, and when. Activate a valid
+license under **Settings**; tunnels come back without Apply Config. An
 agent that was turned away while the tunnels were stopped retries every
 few minutes, so allow that long — or restart it on its host to force the
 attempt.
@@ -962,10 +962,10 @@ The agent reached the relay, and the relay is not serving that tunnel.
 Three causes:
 - the tunnel has not been applied yet (it needs a data source, then
   **Apply Config**);
-- the tunnel is suspended under the licence: more tunnels are configured
-  than the licence covers, the oldest keep working up to its number, and
+- the tunnel is suspended under the license: more tunnels are configured
+  than the license covers, the oldest keep working up to its number, and
   the rest are suspended, not deleted, and come back, oldest first, when
-  a licence covering them is activated or another tunnel is deleted;
+  a license covering them is activated or another tunnel is deleted;
 - or the tunnel was deleted, and the config on the host belongs to
   nothing. Install the agent again from the tunnel that replaced it.
 
@@ -974,7 +974,7 @@ After fixing the cause, allow that long, or restart it on its host to
 make it try at once: `sudo systemctl restart sparta-agent@<name>`.
 
 **Agents will not connect.**
-Check that a licence is active, that port 443 is reachable from the
+Check that a license is active, that port 443 is reachable from the
 agent's network, and that the relay is actually running
 (`docker compose ps` — remember the `--profile relay` flag). Then read
 the agent's own log on its host (`sudo journalctl -u

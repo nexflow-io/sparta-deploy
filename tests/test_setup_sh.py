@@ -58,11 +58,11 @@ Cases:
   X  in every case: no call the fake does not know; setup.sh never
      starts, stops or restarts the relay
   L  the pull pass (0.1.15; setup.sh's part ruled 2026-12-06 14:52 CST),
-     each check named L<case>: O1-O5 options (--licence FILE and =FILE, --license both ways, a
+     each check named L<case>: O1-O5 options (the old --licence FILE and =FILE, --license both ways, a
      relative path read from where it was typed, --help, nothing after
-     --licence, an unknown option); C1 no curl; D1 the daemon refused;
+     --license, an unknown option); C1 no curl; D1 the daemon refused;
      I1-I4 this release's images present (nothing sent, with or without
-     --licence) or missing (a licence needed); L1-L2 an unreadable or
+     --license) or missing (a license needed); L1-L2 an unreadable or
      oversized file; A1-A3 a pass: one request as ruled, login and three
      pulls under the run's own config with the user's endpoint, the
      user's own Docker checked after, the password in no argument, no
@@ -274,7 +274,7 @@ def env_text(version=None, extra="", key="bDQyLWV4aXN0aW5nLWtleS10aGF0LWlzLTMyLW
 
 REPO = "592461764167.dkr.ecr.us-east-1.amazonaws.com/sparta"
 PW = "l42-registry-password-" + "Zq9" * 20
-LICENCE = "# Sparta licence\n{\"serial\": \"SP-L42\"}\nSIGNATURE:bDQyc2ln\n"
+LICENSE = "# Sparta license\n{\"serial\": \"SP-L42\"}\nSIGNATURE:bDQyc2ln\n"
 
 
 def names(version):
@@ -282,7 +282,7 @@ def names(version):
 
 
 def run(name, scenario, env=None, mode=None, docker=True, openssl=True, src=None,
-        args=(), outer=False, licence=None, curl=True, env_extra=None):
+        args=(), outer=False, license=None, curl=True, env_extra=None):
     d = tempfile.mkdtemp(prefix=f"l42-{name}-")
     try:
         bindir = os.path.join(d, "bin")
@@ -298,8 +298,8 @@ def run(name, scenario, env=None, mode=None, docker=True, openssl=True, src=None
             names(V)[:2] if imgs == "partial" else []
         state = os.path.join(d, "images.json")
         json.dump(have, open(state, "w"))
-        if licence is not None:
-            open(os.path.join(d, "lic.sparlic"), "w").write(licence)
+        if license is not None:
+            open(os.path.join(d, "lic.sparlic"), "w").write(license)
         notes = os.path.join(d, "notes.log")
         open(notes, "w").close()
         for t in TOOLS:
@@ -554,12 +554,12 @@ def main():
 # ── L: the pull pass ──────────────────────────────────────
 CHANGED_NOTHING = "This run has changed nothing."
 R = {
-    "R1": (400, "This is not a Sparta licence file. Use the .sparlic file from your licence email, unchanged."),
-    "R2": (403, "We do not recognise this licence. Use the .sparlic file from your licence email, unchanged, "
+    "R1": (400, "This is not a Sparta license file. Use the .sparlic file from your license email, unchanged."),
+    "R2": (403, "We do not recognise this license. Use the .sparlic file from your license email, unchanged, "
                 "or write to hello@sparta.systems."),
-    "R3": (403, "This licence has been revoked. Write to hello@sparta.systems."),
-    "R4": (403, "This licence stopped on 4 January 2027, so it no longer downloads Sparta. If you have a newer "
-                "licence, run this again with that file; otherwise see https://sparta.systems or write to "
+    "R3": (403, "This license has been revoked. Write to hello@sparta.systems."),
+    "R4": (403, "This license stopped on 4 January 2027, so it no longer downloads Sparta. If you have a newer "
+                "license, run this again with that file; otherwise see https://sparta.systems or write to "
                 "hello@sparta.systems."),
     "R5": (429, "Too many download requests today (UTC). Try again after 00:00 UTC, or write to hello@sparta.systems."),
     "R6": (500, "Something went wrong on our side, and nothing was changed. Try again in a few minutes, or write "
@@ -570,13 +570,13 @@ FALLBACK = ("ERROR: The download service did not answer as expected (HTTP {}). N
 NEW = {"setup": "not-complete", "relay": None}
 
 
-def run_l(name, scenario, args=("--licence", "LIC"), licence=LICENCE, **k):
-    """run() with "LIC" in args replaced by the licence's absolute path."""
-    # The licence lives at <run dir>/lic.sparlic; run() makes the run dir,
+def run_l(name, scenario, args=("--license", "LIC"), license=LICENSE, **k):
+    """run() with "LIC" in args replaced by the license's absolute path."""
+    # The license lives at <run dir>/lic.sparlic; run() makes the run dir,
     # so the path is given relative to the install directory (../lic.sparlic)
     # unless the case says otherwise.
     args = ["../lic.sparlic" if x == "LIC" else x for x in args]
-    return run(name, scenario, args=args, licence=licence, **k)
+    return run(name, scenario, args=args, license=license, **k)
 
 
 def unchanged(res, env):
@@ -597,8 +597,8 @@ def lcheck(label, cond, detail=""):
 
 
 def pull_pass():
-    print("\nL -- the pull pass: options, the licence, the download")
-    w7 = f"ERROR: this run must download Sparta {V}'s images, and that needs your licence."
+    print("\nL -- the pull pass: options, the license, the download")
+    w7 = f"ERROR: this run must download Sparta {V}'s images, and that needs your license."
     # The prerequisites end with one blank line; these refusals follow it
     # with none of their own (follow-up F2 and review item 4, ruled 2026-12-07 22:29).
     after = "✓ Docker daemon reachable: 29.1.3\n\nERROR: "
@@ -607,36 +607,36 @@ def pull_pass():
     for nm, args in (("O1", ["--licence", "LIC"]), ("O1b", ["--licence=LIC"]),
                      ("O1c", ["--license", "LIC"]), ("O1d", ["--license=LIC"])):
         a = [x.replace("LIC", "../lic.sparlic") for x in args]
-        r = run(nm, dict(NEW, images="missing"), args=a, licence=LICENCE)
+        r = run(nm, dict(NEW, images="missing"), args=a, license=LICENSE)
         sent = [n for n in r["notes"] if n.get("curl") is not None]
         lcheck(f"{nm} {' '.join(args)}: accepted, the file sent, exit 0",
-              r["rc"] == 0 and len(sent) == 1 and sent[0]["sent"] == LICENCE, r["out"][-400:])
-    r = run("O2", dict(NEW, images="missing"), args=["--licence", "lic.sparlic"], licence=LICENCE, outer=True)
+              r["rc"] == 0 and len(sent) == 1 and sent[0]["sent"] == LICENSE, r["out"][-400:])
+    r = run("O2", dict(NEW, images="missing"), args=["--license", "lic.sparlic"], license=LICENSE, outer=True)
     sent = [n for n in r["notes"] if n.get("curl") is not None]
     lcheck("O2 a relative path is read from where it was typed (before the cd), made absolute",
           r["rc"] == 0 and len(sent) == 1 and sent[0]["path"] == os.path.join(r["dir"], "lic.sparlic")
-          and sent[0]["sent"] == LICENCE, f"{sent} {r['out'][-300:]}")
+          and sent[0]["sent"] == LICENSE, f"{sent} {r['out'][-300:]}")
     r = run("O3", NEW, args=["--help"])
     lcheck("O3 --help: the usage line, exit 0, nothing created",
-          r["rc"] == 0 and r["out"].strip() == "Usage: ./setup.sh [--licence /path/to/your-licence.sparlic]"
+          r["rc"] == 0 and r["out"].strip() == "Usage: ./setup.sh [--license /path/to/your-license.sparlic]"
           and r["env"] is None, r["out"][-300:])
     for nm, args in (("O4", ["--licence"]), ("O4b", ["--licence="]), ("O4c", ["--license", ""])):
         r = run(nm, NEW, args=args)
         lcheck(f"O4 {' '.join(args) or repr(args)}: W2, exit 1, nothing created",
-              r["rc"] == 1 and has(r, "ERROR: --licence needs the path of your licence file.",
-                                   "Usage: ./setup.sh [--licence /path/to/your-licence.sparlic]")
+              r["rc"] == 1 and has(r, "ERROR: --license needs the path of your license file.",
+                                   "Usage: ./setup.sh [--license /path/to/your-license.sparlic]")
               and r["env"] is None and not r["calls"], r["out"][-300:])
     r = run("O5", NEW, args=["--licnce", "x"])
     lcheck("O5 an unknown option: W1 with it named, exit 1, nothing created, no docker call",
           r["rc"] == 1 and has(r, "ERROR: unknown option: --licnce",
-                               "Usage: ./setup.sh [--licence /path/to/your-licence.sparlic]")
+                               "Usage: ./setup.sh [--license /path/to/your-license.sparlic]")
           and r["env"] is None and not r["calls"], r["out"][-300:])
 
     # Prerequisites
-    r = run("C1", dict(NEW, images="missing"), curl=False, args=["--licence", "../lic.sparlic"], licence=LICENCE)
+    r = run("C1", dict(NEW, images="missing"), curl=False, args=["--license", "../lic.sparlic"], license=LICENSE)
     lcheck("C1 no curl: W3, exit 1, nothing created",
           r["rc"] == 1 and has(r, "ERROR: curl is not installed.",
-                               "It is needed to download Sparta's images with your licence.",
+                               "It is needed to download Sparta's images with your license.",
                                "On Ubuntu/Debian:  sudo apt install curl", "On RHEL/Rocky:     sudo dnf install curl")
           and r["env"] is None, r["out"][-300:])
     r = run_l("D1", dict(NEW, images="missing", daemon="denied"))
@@ -646,37 +646,37 @@ def pull_pass():
                                'If it says "permission denied", add your user to the docker group',
                                "(sudo usermod -aG docker $USER), log out and in again, and run this",
                                "again. This run has changed nothing.")
-          and hasnt(r, "needs your licence") and r["env"] is None and no_curl(r), r["out"][-400:])
+          and hasnt(r, "needs your license") and r["env"] is None and no_curl(r), r["out"][-400:])
 
     # This release's images
     r = run("I1", NEW)
-    lcheck("I1 images present, no --licence: W5, no request, exit 0",
+    lcheck("I1 images present, no --license: W5, no request, exit 0",
           r["rc"] == 0 and has(r, f"✓ Sparta {V} images are already on this host — nothing to download\n")
           and no_curl(r) and no_login(r), r["out"][-300:])
-    r = run("I2", NEW, args=["--licence", "/nonexistent/x.sparlic"])
-    lcheck("I2 images present with --licence: W6 (one line), the file not even read, exit 0",
+    r = run("I2", NEW, args=["--license", "/nonexistent/x.sparlic"])
+    lcheck("I2 images present with --license: W6 (one line), the file not even read, exit 0",
           r["rc"] == 0 and has(r, f"✓ Sparta {V} images are already on this host — nothing to download, "
-                                  "so --licence was not used") and no_curl(r), r["out"][-300:])
+                                  "so --license was not used") and no_curl(r), r["out"][-300:])
     for nm, imgs, env in (("I3", "missing", None), ("I3b", "missing", env_text(OLD)), ("I4", "partial", env_text(OLD))):
         r = run(nm, dict(NEW, images=imgs), env=env, mode=0o600 if env else None)
-        lcheck(f"{nm} images {imgs}{', an earlier .env' if env else ''}, no --licence: W7 after one blank line, exit 1, "
+        lcheck(f"{nm} images {imgs}{', an earlier .env' if env else ''}, no --license: W7 after one blank line, exit 1, "
               f"{'.env as it was' if env else 'no .env'}, no request",
-              r["rc"] == 1 and has(r, after + w7[len("ERROR: "):], "Run it again with the .sparlic file from your licence email:",
-                                   "./setup.sh --licence /path/to/your-licence.sparlic",
-                                   "No licence yet? Request a 30-day trial at https://sparta.systems/trial.",
+              r["rc"] == 1 and has(r, after + w7[len("ERROR: "):], "Run it again with the .sparlic file from your license email:",
+                                   "./setup.sh --license /path/to/your-license.sparlic",
+                                   "No license yet? Request a 30-day trial at https://sparta.systems/trial.",
                                    CHANGED_NOTHING)
               and r["env"] == env and no_curl(r), r["out"][-400:])
 
     # The file
-    r = run("L1", dict(NEW, images="missing"), args=["--licence", "/nonexistent/x.sparlic"])
+    r = run("L1", dict(NEW, images="missing"), args=["--license", "/nonexistent/x.sparlic"])
     lcheck("L1 an unreadable file: W8 naming it after one blank line, exit 1, no .env, no request",
-          r["rc"] == 1 and has(r, after + "cannot read the licence file /nonexistent/x.sparlic.", CHANGED_NOTHING)
+          r["rc"] == 1 and has(r, after + "cannot read the license file /nonexistent/x.sparlic.", CHANGED_NOTHING)
           and r["env"] is None and no_curl(r), r["out"][-300:])
-    r = run_l("L2", dict(NEW, images="missing"), licence="x" * 8193)
+    r = run_l("L2", dict(NEW, images="missing"), license="x" * 8193)
     lcheck("L2 a file over 8 KiB: R1's words after one blank line, exit 1, no .env, no request",
           r["rc"] == 1 and has(r, after + R["R1"][1], CHANGED_NOTHING) and r["env"] is None
           and no_curl(r), r["out"][-300:])
-    r = run_l("L2b", dict(NEW, images="missing"), licence="x" * 8192)
+    r = run_l("L2b", dict(NEW, images="missing"), license="x" * 8192)
     lcheck("L2b exactly 8 KiB is sent", r["rc"] == 0 and not no_curl(r), r["out"][-300:])
 
     # A pass
@@ -685,12 +685,12 @@ def pull_pass():
     cfgs = [n for n in r["notes"] if "cfg" in n]
     o = sent[0]["curl"] if sent else {}
     lcheck("A1 exit 0, 'ready', W10, W11, W15, 'Images downloaded'",
-          r["rc"] == 0 and has(r, "Checking your licence with Sparta's download service...",
-                               "✓ Licence accepted for download", f"Downloading Sparta {V} images...",
+          r["rc"] == 0 and has(r, "Checking your license with Sparta's download service...",
+                               "✓ License accepted for download", f"Downloading Sparta {V} images...",
                                "✓ Images downloaded", "Sparta Console is ready!"), r["out"][-500:])
     lcheck("A1 one request, as ruled: POST of the file to the fixed address, the two headers, 30 s, no -L",
           len(sent) == 1 and sent[0]["url"] == "https://pull.sparta.systems/v1/pass"
-          and sent[0]["sent"] == LICENCE and o.get("--max-time") == "30"
+          and sent[0]["sent"] == LICENSE and o.get("--max-time") == "30"
           and sorted(o.get("--header", [])) == ["Content-Type: text/plain", f"X-Sparta-Version: {V}"]
           and o.get("--write-out") == "\\n%{http_code}" and o.get("--silent") and o.get("--show-error"),
           f"{sent}")
@@ -776,7 +776,7 @@ def pull_pass():
                                "    (prod-us-east-1-starport-layer-bucket.s3.us-east-1.amazonaws.com),\n"
                                "    on port 443\n",
                                "HTTPS_PROXY (https://docs.docker.com/engine/daemon/proxy/)",
-                               "Run this again with the same --licence file; running it twice is safe.")
+                               "Run this again with the same --license file; running it twice is safe.")
           and hasnt(r, CHANGED_NOTHING, "not logged in", "docker login") and r["tmp_left"] == [],
           r["out"][-500:])
     r = run_l("Q1", dict(NEW, images="missing", pull_lands=False))

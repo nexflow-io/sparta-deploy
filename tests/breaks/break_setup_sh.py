@@ -15,13 +15,16 @@ SH, DC, RD = "setup.sh", "docker-compose.yml", "README.md"
 
 B = [
     # options (D2, D9, item 7)
-    (SH, '''case "$LICENCE_FILE" in
+    (SH, '''case "$LICENSE_FILE" in
     ""|/*) ;;
-    *) LICENCE_FILE="$PWD/$LICENCE_FILE" ;;
+    *) LICENSE_FILE="$PWD/$LICENSE_FILE" ;;
 esac
 ''', '', "LO2"),
     (SH, '        --licence|--license)\n', '        --licence)\n', "LO1c"),
     (SH, '        --licence=*|--license=*)\n', '        --licence=*)\n', "LO1d"),
+    # 0.1.15's spelling, still taken but no longer shown (ruling 2026-12-15)
+    (SH, '        --licence|--license)\n', '        --license)\n', "LO1"),
+    (SH, '        --licence=*|--license=*)\n', '        --license=*)\n', "LO1b"),
     (SH, '''        -h|--help)
             usage_line
             exit 0
@@ -36,19 +39,19 @@ esac
     (SH, 'if ! command -v curl &> /dev/null; then', 'if false; then', "LC1"),
     (SH, "if ! DOCKER_SERVER=$(docker version --format '{{.Server.Version}}' 2>&1); then",
          "if ! DOCKER_SERVER=$(echo 29.1.3); then", "LD1"),
-    # the images and the licence (item 7, D7)
-    (SH, 'if images_here; then\n    if [ "$LICENCE_GIVEN" -eq 1 ]; then',
-         'if false; then\n    if [ "$LICENCE_GIVEN" -eq 1 ]; then', "LI1"),
+    # the images and the license (item 7, D7)
+    (SH, 'if images_here; then\n    if [ "$LICENSE_GIVEN" -eq 1 ]; then',
+         'if false; then\n    if [ "$LICENSE_GIVEN" -eq 1 ]; then', "LI1"),
     (SH, '''        "${IMAGE_REPO}:relay-${SPARTA_VERSION_DEFAULT}"
 ''', '', "LI1"),
-    (SH, '# ── This release\'s images, and the licence that downloads them ──\n',
+    (SH, '# ── This release\'s images, and the license that downloads them ──\n',
          'echo "# touched" >> .env\n', "LI3"),
-    (SH, '# ── This release\'s images, and the licence that downloads them ──\n',
+    (SH, '# ── This release\'s images, and the license that downloads them ──\n',
          'echo "# touched" >> .env\n', "LR2"),
-    (SH, '    if [ "$(wc -c < "$LICENCE_FILE" | tr -d \' \')" -gt 8192 ]; then',
-         '    if [ "$(wc -c < "$LICENCE_FILE" | tr -d \' \')" -gt 9000 ]; then', "LL2"),
-    (SH, '    if [ "$(wc -c < "$LICENCE_FILE" | tr -d \' \')" -gt 8192 ]; then',
-         '    if [ "$(wc -c < "$LICENCE_FILE" | tr -d \' \')" -ge 8192 ]; then', "LL2b"),
+    (SH, '    if [ "$(wc -c < "$LICENSE_FILE" | tr -d \' \')" -gt 8192 ]; then',
+         '    if [ "$(wc -c < "$LICENSE_FILE" | tr -d \' \')" -gt 9000 ]; then', "LL2"),
+    (SH, '    if [ "$(wc -c < "$LICENSE_FILE" | tr -d \' \')" -gt 8192 ]; then',
+         '    if [ "$(wc -c < "$LICENSE_FILE" | tr -d \' \')" -ge 8192 ]; then', "LL2b"),
     # the request (as ruled; D4)
     (SH, '    PASS_REPLY=$(curl --silent --show-error --max-time 30 \\\n',
          '    PASS_REPLY=$(curl -L --silent --show-error --max-time 30 \\\n', "LM3"),
@@ -67,8 +70,8 @@ esac
          '    if [ "$PASS_CODE" = 200 ] && [ "$PASS_ANSWER" = pass ]; then', "LW4"),
     (SH, '        if [ "$PASS_CODE" != 500 ]; then', '        if true; then', "LR6"),
     (SH, "    PASS_BODY=${PASS_BODY%%$'\\n'*}\n", '', "LR7"),
-    (SH, '        echo "  This run has changed nothing."\n        exit 1\n    fi\n    if [ ! -f "$LICENCE_FILE" ]',
-         '        exit 1\n    fi\n    if [ ! -f "$LICENCE_FILE" ]', "LI3"),
+    (SH, '        echo "  This run has changed nothing."\n        exit 1\n    fi\n    if [ ! -f "$LICENSE_FILE" ]',
+         '        exit 1\n    fi\n    if [ ! -f "$LICENSE_FILE" ]', "LI3"),
     # the download (D1, D3, item 2)
     (SH, '        DOCKER_HOST="$PASS_ENDPOINT" docker --config "$PASS_DIR/docker" "$@"',
          '        docker --config "$PASS_DIR/docker" "$@"', "LA1"),

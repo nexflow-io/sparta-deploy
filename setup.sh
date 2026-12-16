@@ -2,18 +2,18 @@
 set -e
 
 # ── Options ───────────────────────────────────────────────
-# Read before the cd below, so a relative licence path means what it
+# Read before the cd below, so a relative license path means what it
 # meant where the user typed it (D2 of the pull pass's setup.sh, ruled
-# 2026-12-06 14:52 CST). --license is taken too: the console's own button
-# says "Activate License Key" (item 7). Anything else stops the run, so a
-# mistyped option is never read as "no licence given" (D9).
-LICENCE_FILE=""
-LICENCE_GIVEN=0
+# 2026-12-06 14:52 CST). --licence, the spelling of 0.1.15, is still taken
+# but no longer shown (ruling 2026-12-15). Anything else stops the run, so a
+# mistyped option is never read as "no license given" (D9).
+LICENSE_FILE=""
+LICENSE_GIVEN=0
 usage_line() {
-    echo "  Usage: ./setup.sh [--licence /path/to/your-licence.sparlic]"
+    echo "  Usage: ./setup.sh [--license /path/to/your-license.sparlic]"
 }
 needs_file() {
-    echo "ERROR: --licence needs the path of your licence file."
+    echo "ERROR: --license needs the path of your license file."
     echo ""
     usage_line
     exit 1
@@ -24,16 +24,16 @@ while [ $# -gt 0 ]; do
             if [ $# -lt 2 ] || [ -z "$2" ]; then
                 needs_file
             fi
-            LICENCE_FILE=$2
-            LICENCE_GIVEN=1
+            LICENSE_FILE=$2
+            LICENSE_GIVEN=1
             shift 2
             ;;
         --licence=*|--license=*)
-            LICENCE_FILE=${1#*=}
-            if [ -z "$LICENCE_FILE" ]; then
+            LICENSE_FILE=${1#*=}
+            if [ -z "$LICENSE_FILE" ]; then
                 needs_file
             fi
-            LICENCE_GIVEN=1
+            LICENSE_GIVEN=1
             shift
             ;;
         -h|--help)
@@ -48,9 +48,9 @@ while [ $# -gt 0 ]; do
             ;;
     esac
 done
-case "$LICENCE_FILE" in
+case "$LICENSE_FILE" in
     ""|/*) ;;
-    *) LICENCE_FILE="$PWD/$LICENCE_FILE" ;;
+    *) LICENSE_FILE="$PWD/$LICENSE_FILE" ;;
 esac
 
 cd "$(dirname "$0")"
@@ -122,7 +122,7 @@ fi
 if ! command -v curl &> /dev/null; then
     echo "ERROR: curl is not installed."
     echo ""
-    echo "It is needed to download Sparta's images with your licence."
+    echo "It is needed to download Sparta's images with your license."
     echo "On Ubuntu/Debian:  sudo apt install curl"
     echo "On RHEL/Rocky:     sudo dnf install curl"
     exit 1
@@ -130,7 +130,7 @@ fi
 
 # Docker's daemon, asked (item 1, ruled 2026-12-06 14:52 CST). None of the
 # checks above reach it. Without this, a user outside the docker group
-# would be told this release's images are missing, asked for a licence,
+# would be told this release's images are missing, asked for a license,
 # and then shown the registry refusing a login the daemon refused.
 if ! DOCKER_SERVER=$(docker version --format '{{.Server.Version}}' 2>&1); then
     echo "ERROR: cannot reach the Docker daemon."
@@ -158,7 +158,7 @@ echo ""
 # Ctrl-C, a full disk, a failed sed -- leaves a .env that an
 # existence-only check would happily skip, starting a console that
 # cannot boot. Validate the contents instead. (Only reads: it runs before
-# the licence step below, which must change nothing.)
+# the license step below, which must change nothing.)
 if [ -f .env ] && grep -qE '^(DB_ENCRYPTION_KEY|CONSOLE_SECRET_KEY)=(__[A-Z]+__)?$' .env; then
     echo "ERROR: .env exists but is incomplete."
     echo ""
@@ -175,16 +175,16 @@ if [ -f .env ] && grep -qE '^(DB_ENCRYPTION_KEY|CONSOLE_SECRET_KEY)=(__[A-Z]+__)
     exit 1
 fi
 
-# ── This release's images, and the licence that downloads them ──
+# ── This release's images, and the license that downloads them ──
 # Pull pass (0.1.15; design ruled 2026-12-06 12:28 CST, items 7-8; this
 # script's part ruled 14:52). The images are private, in Sparta's own
-# registry. The licence file buys a pull-only registry password, good for
+# registry. The license file buys a pull-only registry password, good for
 # 12 hours, from Sparta's download service; the file is sent there and
 # nowhere else, and is not copied, kept or activated here.
 #
 # Tags are immutable in that registry, so an image already on this host
 # under this release's exact name IS the released image: with all three
-# present nothing is downloaded and no licence is needed (reruns, the
+# present nothing is downloaded and no license is needed (reruns, the
 # README's rm .env && ./setup.sh, a rollback). Everything up to the
 # service's answer runs BEFORE .env is created or touched, so every stop
 # here can say "This run has changed nothing" and mean it.
@@ -205,36 +205,36 @@ images_here() {
 NEED_DOWNLOAD=0
 PASS_DIR=""
 if images_here; then
-    if [ "$LICENCE_GIVEN" -eq 1 ]; then
-        echo "✓ Sparta ${SPARTA_VERSION_DEFAULT} images are already on this host — nothing to download, so --licence was not used"
+    if [ "$LICENSE_GIVEN" -eq 1 ]; then
+        echo "✓ Sparta ${SPARTA_VERSION_DEFAULT} images are already on this host — nothing to download, so --license was not used"
     else
         echo "✓ Sparta ${SPARTA_VERSION_DEFAULT} images are already on this host — nothing to download"
     fi
 else
     NEED_DOWNLOAD=1
-    if [ "$LICENCE_GIVEN" -eq 0 ]; then
+    if [ "$LICENSE_GIVEN" -eq 0 ]; then
         # No blank line first: the prerequisites end with one (all three
         # refusals here follow it directly).
-        echo "ERROR: this run must download Sparta ${SPARTA_VERSION_DEFAULT}'s images, and that needs your licence."
+        echo "ERROR: this run must download Sparta ${SPARTA_VERSION_DEFAULT}'s images, and that needs your license."
         echo ""
-        echo "  Run it again with the .sparlic file from your licence email:"
+        echo "  Run it again with the .sparlic file from your license email:"
         echo ""
-        echo "      ./setup.sh --licence /path/to/your-licence.sparlic"
+        echo "      ./setup.sh --license /path/to/your-license.sparlic"
         echo ""
-        echo "  No licence yet? Request a 30-day trial at https://sparta.systems/trial."
+        echo "  No license yet? Request a 30-day trial at https://sparta.systems/trial."
         echo "  This run has changed nothing."
         exit 1
     fi
-    if [ ! -f "$LICENCE_FILE" ] || [ ! -r "$LICENCE_FILE" ]; then
-        echo "ERROR: cannot read the licence file ${LICENCE_FILE}."
+    if [ ! -f "$LICENSE_FILE" ] || [ ! -r "$LICENSE_FILE" ]; then
+        echo "ERROR: cannot read the license file ${LICENSE_FILE}."
         echo ""
         echo "  This run has changed nothing."
         exit 1
     fi
     # The service answers a file over 8 KiB with R1 too; said here in the
     # same words, so nothing large is sent.
-    if [ "$(wc -c < "$LICENCE_FILE" | tr -d ' ')" -gt 8192 ]; then
-        echo "ERROR: This is not a Sparta licence file. Use the .sparlic file from your licence email, unchanged."
+    if [ "$(wc -c < "$LICENSE_FILE" | tr -d ' ')" -gt 8192 ]; then
+        echo "ERROR: This is not a Sparta license file. Use the .sparlic file from your license email, unchanged."
         echo ""
         echo "  This run has changed nothing."
         exit 1
@@ -253,12 +253,12 @@ else
     # file of its own; the headers (no secret) go to a file, because
     # curl's %header{} needs 7.84 and RHEL 8 has 7.61 (D4). No -L: a
     # redirect is not followed and gets the fallback below.
-    echo "Checking your licence with Sparta's download service..."
+    echo "Checking your license with Sparta's download service..."
     set +e
     PASS_REPLY=$(curl --silent --show-error --max-time 30 \
         --header "Content-Type: text/plain" \
         --header "X-Sparta-Version: ${SPARTA_VERSION_DEFAULT}" \
-        --data-binary "@${LICENCE_FILE}" \
+        --data-binary "@${LICENSE_FILE}" \
         --dump-header "$PASS_DIR/headers" \
         --write-out '\n%{http_code}' \
         "$PULL_URL" 2> "$PASS_DIR/curl-error")
@@ -288,7 +288,7 @@ else
     if [ "$PASS_CODE" = 200 ] && [ "$PASS_ANSWER" = pass ] && [ -n "$PASS_BODY" ]; then
         PASSWORD=$PASS_BODY
         unset PASS_BODY
-        echo "✓ Licence accepted for download"
+        echo "✓ License accepted for download"
     elif [ -n "$PASS_ANSWER" ] && [ "$PASS_CODE" != 200 ]; then
         echo ""
         echo "ERROR: ${PASS_BODY:0:500}"
@@ -545,7 +545,7 @@ if [ "$NEED_DOWNLOAD" -eq 1 ]; then
             echo "    HTTPS_PROXY (https://docs.docker.com/engine/daemon/proxy/)"
             echo "  - not enough disk space for the images"
             echo ""
-            echo "Run this again with the same --licence file; running it twice is safe."
+            echo "Run this again with the same --license file; running it twice is safe."
             exit 1
         fi
     done
